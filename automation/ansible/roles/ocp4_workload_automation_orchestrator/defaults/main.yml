@@ -48,9 +48,17 @@ ocp4_workload_automation_orchestrator_postgres_host: >-
 ocp4_workload_automation_orchestrator_postgres_port: 5432
 ocp4_workload_automation_orchestrator_postgres_ssl_mode: prefer
 
-# Pool tuning
-ocp4_workload_automation_orchestrator_postgres_pool_size: 20
-ocp4_workload_automation_orchestrator_postgres_max_overflow: 10
+# Connection ceiling. The image default of 100 is exhausted by the AO component set:
+# backend, background-worker (HPA 1-5), worker, execution-plane-api and
+# execution-plane-worker all connect to the backend database, each holding up to
+# pool_size + max_overflow connections. Exhaustion starves Temporal, which orphans
+# running executions.
+ocp4_workload_automation_orchestrator_postgres_max_connections: 300
+
+# Pool tuning. Keep (pool_size + max_overflow) x backend-DB replicas below
+# max_connections, leaving headroom for Temporal and the Execution Plane.
+ocp4_workload_automation_orchestrator_postgres_pool_size: 10
+ocp4_workload_automation_orchestrator_postgres_max_overflow: 5
 ocp4_workload_automation_orchestrator_postgres_pool_timeout_seconds: 5
 
 # -------------------------------------------------------
