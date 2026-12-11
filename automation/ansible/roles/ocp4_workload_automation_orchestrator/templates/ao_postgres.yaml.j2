@@ -79,6 +79,9 @@ spec:
                 secretKeyRef:
                   name: {{ ocp4_workload_automation_orchestrator_postgres_admin_secret }}
                   key: password
+            # Image default is 100, which the AO component set exhausts — see defaults/main.yml
+            - name: POSTGRESQL_MAX_CONNECTIONS
+              value: "{{ ocp4_workload_automation_orchestrator_postgres_max_connections }}"
           readinessProbe:
             exec:
               command:
