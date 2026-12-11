@@ -1,9 +1,10 @@
 ---
-# One-shot Job that creates the temporal databases AO requires.
+# One-shot Job that creates the Temporal and Execution Plane databases AO requires.
 # The backend database (ao_orchestrator_db) and its user are already created
 # by the PostgreSQL image startup via POSTGRESQL_USER/DATABASE env vars.
-# This Job only needs to create the two Temporal databases and their user,
-# then grant public schema permissions on all three (required for PostgreSQL 15+).
+# This Job creates the two Temporal databases and their user, plus the Execution
+# Plane database and its user, then grants public schema permissions on all four
+# (required for PostgreSQL 15+).
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -64,6 +65,25 @@ spec:
                   TO {{ ocp4_workload_automation_orchestrator_temporal_db_user }};
               SQL
 
+              echo "==> Creating Execution Plane database and user (idempotent)..."
+              run_sql -d postgres <<SQL
+                SELECT 'CREATE DATABASE {{ ocp4_workload_automation_orchestrator_execution_plane_db }}'
+                  WHERE NOT EXISTS (
+                    SELECT FROM pg_database
+                    WHERE datname = '{{ ocp4_workload_automation_orchestrator_execution_plane_db }}'
+                  ) \gexec
+
+                SELECT 'CREATE USER {{ ocp4_workload_automation_orchestrator_execution_plane_db_user }}
+                  WITH PASSWORD ''${EXECUTION_PLANE_DB_PASSWORD}'''
+                  WHERE NOT EXISTS (
+                    SELECT FROM pg_roles
+                    WHERE rolname = '{{ ocp4_workload_automation_orchestrator_execution_plane_db_user }}'
+                  ) \gexec
+
+                GRANT ALL PRIVILEGES ON DATABASE {{ ocp4_workload_automation_orchestrator_execution_plane_db }}
+                  TO {{ ocp4_workload_automation_orchestrator_execution_plane_db_user }};
+              SQL
+
               echo "==> Granting public schema permissions (PostgreSQL 15+ requirement)..."
 
               # Backend DB — grant to the backend user (already owns the DB,
@@ -90,6 +110,16 @@ spec:
               SQL
               done
 
+              # Execution Plane DB — the operator's migration runs DDL here as this user
+              run_sql -d {{ ocp4_workload_automation_orchestrator_execution_plane_db }} <<SQL
+                GRANT USAGE, CREATE ON SCHEMA public
+                  TO {{ ocp4_workload_automation_orchestrator_execution_plane_db_user }};
+                ALTER DEFAULT PRIVILEGES IN SCHEMA public
+                  GRANT ALL ON TABLES TO {{ ocp4_workload_automation_orchestrator_execution_plane_db_user }};
+                ALTER DEFAULT PRIVILEGES IN SCHEMA public
+                  GRANT ALL ON SEQUENCES TO {{ ocp4_workload_automation_orchestrator_execution_plane_db_user }};
+              SQL
+
               echo "==> Database setup complete."
           env:
             - name: PGADMINPASSWORD
@@ -101,4 +131,9 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: {{ ocp4_workload_automation_orchestrator_temporal_db_secret }}
+                  key: password
+            - name: EXECUTION_PLANE_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ ocp4_workload_automation_orchestrator_execution_plane_db_secret }}
                   key: password

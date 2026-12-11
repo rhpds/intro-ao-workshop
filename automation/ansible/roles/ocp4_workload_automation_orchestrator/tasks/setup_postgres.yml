@@ -54,6 +54,25 @@
         sslmode: "{{ ocp4_workload_automation_orchestrator_postgres_ssl_mode }}"
   no_log: true
 
+- name: Create execution-plane-pg-credentials secret
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: "{{ ocp4_workload_automation_orchestrator_execution_plane_db_secret }}"
+        namespace: "{{ ocp4_workload_automation_orchestrator_namespace }}"
+      type: Opaque
+      stringData:
+        host: "{{ ocp4_workload_automation_orchestrator_postgres_host }}"
+        port: "{{ ocp4_workload_automation_orchestrator_postgres_port | string }}"
+        database: "{{ ocp4_workload_automation_orchestrator_execution_plane_db }}"
+        username: "{{ ocp4_workload_automation_orchestrator_execution_plane_db_user }}"
+        password: "{{ ocp4_workload_automation_orchestrator_execution_plane_db_password }}"
+        sslmode: "{{ ocp4_workload_automation_orchestrator_postgres_ssl_mode }}"
+  no_log: true
+
 - name: Deploy PostgreSQL StatefulSet, Service and PVC
   kubernetes.core.k8s:
     state: present

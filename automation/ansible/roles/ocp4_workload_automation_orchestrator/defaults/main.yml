@@ -76,6 +76,17 @@ ocp4_workload_automation_orchestrator_temporal_db_password: >-
 ocp4_workload_automation_orchestrator_temporal_db_secret: temporal-pg-credentials
 
 # -------------------------------------------------------
+# Execution Plane database credentials
+# -------------------------------------------------------
+# NOTE: execution_plane is hardcoded by the AO operator — do not rename
+ocp4_workload_automation_orchestrator_execution_plane_db: execution_plane
+ocp4_workload_automation_orchestrator_execution_plane_db_user: ao_execution_plane_user
+ocp4_workload_automation_orchestrator_execution_plane_db_password: >-
+  {{ lookup('password', output_dir ~ '/ao_execution_plane_db_password',
+            length=20, chars=['ascii_letters', 'digits']) }}
+ocp4_workload_automation_orchestrator_execution_plane_db_secret: execution-plane-pg-credentials
+
+# -------------------------------------------------------
 # AAP integration settings
 # -------------------------------------------------------
 # Hostname of the AAP platform gateway (no scheme, no trailing slash).
