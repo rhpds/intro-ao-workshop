@@ -21,6 +21,9 @@ spec:
     temporalDatabase:
       secretRef:
         name: {{ ocp4_workload_automation_orchestrator_temporal_db_secret }}
+    executionPlaneDatabase:
+      secretRef:
+        name: {{ ocp4_workload_automation_orchestrator_execution_plane_db_secret }}
   redis:
     replicas: 1
     resources: {}
