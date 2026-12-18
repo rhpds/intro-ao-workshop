@@ -214,6 +214,10 @@
           | first).id }}
 
     - name: "{{ _node }} — Wait for Advisor to process the report"
+      vars:
+        _advisor_host_missing: >-
+          {{ (_insights_advisor.status | default(-1) | int) == 404 and
+          (_insights_advisor.json | default({})).get('detail', '') == 'No AdvisorInventoryHost matches the given query.' }}
       ansible.builtin.uri:
         url: >-
           https://cert-api.access.redhat.com/r/insights/platform/insights/v1/system/{{
@@ -231,13 +235,15 @@
       register: _insights_advisor
       changed_when: false
       until: >-
+        (_advisor_host_missing | bool) or
         (_insights_advisor.status | default(-1) | int) not in
         [-1, 200, 404, 408, 429, 500, 502, 503, 504] or
         ((_insights_advisor.status | default(-1) | int) == 200 and
         (_insights_advisor.json | default({})).get('system_uuid', '') == _insights_inventory_id)
       failed_when: >-
-        (_insights_advisor.status | default(-1) | int) != 200 or
-        (_insights_advisor.json | default({})).get('system_uuid', '') != _insights_inventory_id
+        not (_advisor_host_missing | bool) and
+        ((_insights_advisor.status | default(-1) | int) != 200 or
+        (_insights_advisor.json | default({})).get('system_uuid', '') != _insights_inventory_id)
       retries: "{{ ocp4_workload_cnv_insights_host_registration_retries }}"
       delay: "{{ ocp4_workload_cnv_insights_host_registration_delay }}"
       no_log: true
@@ -256,6 +262,9 @@
 - name: "{{ _node }} — Display Insights registration result"
   ansible.builtin.debug:
     msg:
-      - "Platform report uploaded and Advisor processed host {{ _insights_inventory_id }}."
+      - "Platform report uploaded and Inventory verified host {{ _insights_inventory_id }}."
+      - >-
+        {{ 'WARNING: Advisor has no report for this host yet; CVE exercise readiness is unverified.'
+        if (_insights_advisor.status | int) == 404 else 'Advisor processed the report.' }}
       - "Lab tag in report: insights-client/group={{ guid }}"
       - "Account: {{ ocp4_workload_cnv_insights_host_rh_username }}"
