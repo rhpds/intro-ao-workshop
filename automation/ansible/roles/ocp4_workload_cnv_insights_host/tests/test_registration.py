@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 import yaml
+from jinja2.nativetypes import NativeEnvironment
 
 
 ROLE = Path(__file__).resolve().parents[1]
@@ -77,6 +78,22 @@ class RegistrationTests(unittest.TestCase):
         self.assertIn("_insights_inventory_id", task["failed_when"])
         self.assertNotIn("ignore_errors", task)
         self.assertTrue(task["no_log"])
+
+    def test_advisor_poll_decisions(self):
+        task = self.find("Wait for Advisor to process the report")
+        env = NativeEnvironment()
+        env.filters['bool'] = bool  # Native rendering returns a boolean for this predicate.
+        for status, body, stop, fail in (
+            (404, {'detail': 'No AdvisorInventoryHost matches the given query.'}, True, False),
+            (404, {}, False, True), (403, {}, True, True), (503, {}, False, True),
+            (200, {'system_uuid': 'other'}, False, True),
+            (200, {'system_uuid': 'host'}, True, False),
+        ):
+            with self.subTest(status=status, body=body):
+                ctx = dict(_insights_inventory_id='host', _insights_advisor=dict(status=status, json=body))
+                ctx['_advisor_host_missing'] = env.from_string(task['vars']['_advisor_host_missing']).render(ctx)
+                self.assertEqual(env.compile_expression(task['until'])(**ctx), stop)
+                self.assertEqual(env.compile_expression(task['failed_when'])(**ctx), fail)
 
     def test_fail_closed_rescue_has_sanitized_diagnostics(self):
         failure = self.find("Report Insights upload or processing failure")
