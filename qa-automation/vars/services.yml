@@ -115,6 +115,9 @@ healthcheck_http_probes:
       url: "{{ llm_url }}/models"
       headers: {Authorization: "Bearer {{ llm_api_key }}"}
     nonempty_key: data
+    # The Claude Haiku fallback (module 02's model swap) must be
+    # enabled on the student virtual key, not just the default model.
+    pattern: 'claude-haiku-4-5'
   - name: OpenFlake MCP protocol and bearer credential
     kind: mcp
     required: ["{{ openflake_mcp_url }}", "{{ openflake_mcp_token }}"]

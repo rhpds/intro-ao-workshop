@@ -107,6 +107,16 @@ image::module-03/04-add-task-agent.png[title="", link=self, window=blank, width=
   *Student LLM / qwen3-235b*.
 +
 image::module-03/05-select-model.png[title="", link=self, window=blank, width=100%]
++
+[TIP]
+====
+`claude-haiku-4-5` is listed under the same heading. Automation
+orchestrator can support multiple models, so if you experience an
+issue with the default open-weight model, feel free to switch the
+step to haiku and re-run — see
+xref:module-02-integrations-and-credentials.adoc[the swap walkthrough
+at the end of module 02].
+====
 
 . A *Credential* section appears reading *LLM credential not
   configured*. Click *Set up connection*.

@@ -49,7 +49,7 @@ asciidoc:
     # litellm_api_base_url already carries the trailing /v1.
     litellm_api_base_url: 'https://maas-rhdp.apps.maas.redhatworkshops.io/v1'
     litellm_virtual_key: changeme
-    litellm_available_models: qwen3-235b
+    litellm_available_models: qwen3-235b,claude-haiku-4-5
 
     # Gitea, published by agnosticd.core_workloads.ocp4_workload_gitea_operator.
     # Module 06 sends the student here to see the remediation playbook

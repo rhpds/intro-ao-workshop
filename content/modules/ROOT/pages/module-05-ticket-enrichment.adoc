@@ -81,6 +81,16 @@ model authenticates with, and a connection to your AAP MCP server.
   *LLM credential not configured*, so click *Set up connection*.
 +
 image::module-05/04-triage-model.png[title="", link=self, window=blank, width=100%]
++
+[TIP]
+====
+If the triage agent stalls, errors, or keeps picking the wrong route,
+switch its model to *Student LLM / claude-haiku-4-5* in this same
+dropdown — same credential, no rewiring. Automation orchestrator can
+support multiple models, so switching away from the default
+open-weight one is always an option. Module 02 has the full
+walkthrough.
+====
 
 . Open *Select a credential* and choose *Student LLM Credential*.
 +

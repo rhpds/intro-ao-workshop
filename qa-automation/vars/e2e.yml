@@ -113,6 +113,10 @@ e2e_default_workflows:
 # type: mcp_server → credentials verified by listing tools
 # type: llm_provider → credentials verified by listing models
 # type: aap → credentials verified by integration existence only
+# The default model is what the solutions workflows pin; the fallback is
+# what students switch a misbehaving task agent step to (module 02).
+e2e_llm_default_model: qwen3-235b
+e2e_llm_fallback_model: claude-haiku-4-5
 e2e_solutions_integration_checks:
   - name: Solutions AAP MCP
     type: mcp_server

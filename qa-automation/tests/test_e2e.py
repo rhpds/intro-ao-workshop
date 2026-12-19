@@ -127,7 +127,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == '/api/v1/integrations/mcp/tools':
             self.respond({'resources': [{'name': n} for n in ('job_templates_list', 'hosts_list', 'hosts_variable_data_retrieve')]})
         elif path == '/api/v1/integrations/llm/models':
-            self.respond({'resources': [] if lab.empty_models else [{'name': 'qwen3-235b'}]})
+            self.respond({'resources': [] if lab.empty_models else [{'name': 'qwen3-235b'}, {'name': 'claude-haiku-4-5'}]})
         elif path in ('/openapi.json', '/api/v1/openapi.json', '/api/openapi.json'):
             schema = {'paths': {'/api/v1/executions': {'post': {'requestBody': {'content': {'application/json': {'schema': {'$ref': '#/components/schemas/Launch'}}}}}}},
                       'components': {'schemas': {'Launch': {'properties': {'workflow_id': {}, 'input_data': {}, 'trigger_id': {}}, 'required': ['workflow_id', 'input_data']}}}}
@@ -333,12 +333,13 @@ class NativeE2ETests(unittest.TestCase):
         self.assertEqual(rc, 0, output)
         self.assertEqual(report['passed'][0]['case'], 'integrations')
         checks = {item['check']: item for item in report['checks']}
-        self.assertEqual(len(checks), 9)
+        self.assertEqual(len(checks), 10)
         self.assertIn('AO authentication', checks)
         self.assertIn('AAP authentication', checks)
         self.assertIn('AO project exists: solutions', checks)
         self.assertIn('AAP MCP tool discovered: job_templates_list', checks)
-        self.assertEqual(checks['LLM model discovery']['models'], ['qwen3-235b'])
+        self.assertEqual(checks['LLM model discovery']['models'], ['qwen3-235b', 'claude-haiku-4-5'])
+        self.assertIn('LLM fallback model available: claude-haiku-4-5', checks)
         self.assertIn('cases_passed', output)
         self.assertIn('excluded_cases_not_tested', output)
         self.assertIn('Independent checks only; no workflows executed', output)
@@ -354,7 +355,7 @@ class NativeE2ETests(unittest.TestCase):
         self.assertIn('Cases passed: integrations', output)
         self.assertIn('Excluded (not tested):', output)
         self.assertIn('CSR approval: disabled', output)
-        self.assertEqual(len(report['checks']), 9)
+        self.assertEqual(len(report['checks']), 10)
 
     def test_failed_discovery_is_not_reported_as_a_passed_check(self):
         self.server.lab.empty_models = True

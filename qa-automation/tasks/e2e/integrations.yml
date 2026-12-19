@@ -49,10 +49,21 @@
     that: e2e_collection | length > 0
     quiet: true
 
+- name: Module 02 | Require the lab default and fallback models
+  # The default is what every provisioned agentic node cites. The
+  # fallback is what a student swaps a misbehaving task agent step to
+  # (module 02); if the virtual key does not expose it, the swap story
+  # silently breaks, so assert it at the same place.
+  ansible.builtin.assert:
+    that:
+      - e2e_llm_default_model in (e2e_collection | map(attribute='name') | list)
+      - e2e_llm_fallback_model in (e2e_collection | map(attribute='name') | list)
+    quiet: true
+
 - name: Module 02 | Record success
   ansible.builtin.set_fact:
     e2e_results: "{{ e2e_results + [{'case': 'integrations', 'status': 'passed'}] }}"
-    e2e_checks: "{{ e2e_checks | default([]) + [{'check': 'LLM model discovery', 'status': 'passed', 'models': e2e_collection | map(attribute='name') | list}] }}"
+    e2e_checks: "{{ e2e_checks | default([]) + [{'check': 'LLM model discovery', 'status': 'passed', 'models': e2e_collection | map(attribute='name') | list}, {'check': 'LLM fallback model available: ' ~ e2e_llm_fallback_model, 'status': 'passed'}] }}"
 
 - name: Module 02 | Validation - Success
   ansible.builtin.debug:

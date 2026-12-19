@@ -225,7 +225,7 @@ integration pointing at this URL.
 |===
 |API URL |`pass:a[{litellm_api_base_url}]`
 |API Key |`{litellm_virtual_key}`
-|Model |`{litellm_available_models}`
+|Models |`{litellm_available_models}`
 |===
 
 === Red Hat Lightspeed
