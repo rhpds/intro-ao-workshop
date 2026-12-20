@@ -48,7 +48,8 @@ class Lab:
         self.pending_approval = False
         self.matching_chat = True
         self.mm_no_teams = False
-        self.empty_models = False
+        self.models = ['qwen3-235b', 'claude-haiku-4-5']
+        self.aap_projects = [{'name': 'Lab Setup', 'status': 'successful'}]
         self.ticket_scenario = 'inform_only'
         self.manual_body = None
         self.schema_mode = 'json'
@@ -127,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == '/api/v1/integrations/mcp/tools':
             self.respond({'resources': [{'name': n} for n in ('job_templates_list', 'hosts_list', 'hosts_variable_data_retrieve')]})
         elif path == '/api/v1/integrations/llm/models':
-            self.respond({'resources': [] if lab.empty_models else [{'name': 'qwen3-235b'}, {'name': 'claude-haiku-4-5'}]})
+            self.respond({'resources': [{'name': name} for name in lab.models]})
         elif path in ('/openapi.json', '/api/v1/openapi.json', '/api/openapi.json'):
             schema = {'paths': {'/api/v1/executions': {'post': {'requestBody': {'content': {'application/json': {'schema': {'$ref': '#/components/schemas/Launch'}}}}}}},
                       'components': {'schemas': {'Launch': {'properties': {'workflow_id': {}, 'input_data': {}, 'trigger_id': {}}, 'required': ['workflow_id', 'input_data']}}}}
@@ -197,10 +198,17 @@ class Handler(BaseHTTPRequestHandler):
             self.respond({'results': [{'id': lab.cve_host, 'display_name': lab.cve_host}]})
         elif path.startswith('/api/vulnerability/v1/systems/'):
             self.respond({'data': [] if lab.patched else [{'id': 'CVE-2026-12345'}]})
+        elif path == '/api/controller/v2/projects/':
+            self.respond({'results': lab.aap_projects})
+        elif path == '/api/controller/v2/credentials/':
+            names = ('Workshop Credential', 'OpenShift', 'OpenFlake', 'Automation Orchestrator (Solutions)',
+                     'Automation Orchestrator (Student)', 'Gitea', 'Mattermost', 'Red Hat Lightspeed')
+            self.respond({'results': [{'name': name} for name in names]})
         elif path == '/api/controller/v2/inventories/':
             self.respond({'results': [{'id': 1}]})
         elif path == '/api/controller/v2/inventories/1/hosts/':
-            self.respond({'results': [{'id': query['name'][0]}]})
+            hosts = [{'id': name, 'name': name} for name in ('node1', 'node2', 'node3')]
+            self.respond({'results': [host for host in hosts if 'name' not in query or host['name'] in query['name']]})
         elif path.endswith('/variable_data/'):
             self.respond({'env': 'dev' if '/node1/' in path else 'production'})
         elif path == '/api/v1/repos/lab-user/playbooks/commits':
@@ -333,7 +341,9 @@ class NativeE2ETests(unittest.TestCase):
         self.assertEqual(rc, 0, output)
         self.assertEqual(report['passed'][0]['case'], 'integrations')
         checks = {item['check']: item for item in report['checks']}
-        self.assertEqual(len(checks), 10)
+        self.assertIn('AAP project Lab Setup (successful)', checks)
+        self.assertIn('AAP credentials present (8 total)', checks)
+        self.assertIn('AAP Workshop Inventory has node1/node2/node3', checks)
         self.assertIn('AO authentication', checks)
         self.assertIn('AAP authentication', checks)
         self.assertIn('AO project exists: solutions', checks)
@@ -355,10 +365,10 @@ class NativeE2ETests(unittest.TestCase):
         self.assertIn('Cases passed: integrations', output)
         self.assertIn('Excluded (not tested):', output)
         self.assertIn('CSR approval: disabled', output)
-        self.assertEqual(len(report['checks']), 10)
+        self.assertIn('LLM fallback model available: claude-haiku-4-5', [c['check'] for c in report['checks']])
 
     def test_failed_discovery_is_not_reported_as_a_passed_check(self):
-        self.server.lab.empty_models = True
+        self.server.lab.models = []
         rc, output, report = self.run_ansible(root=True, extra={'e2e_cases': ['integrations']})
         self.assertEqual(rc, 2, output)
         names = [item['check'] for item in report['checks']]
@@ -366,6 +376,21 @@ class NativeE2ETests(unittest.TestCase):
         self.assertNotIn('LLM model discovery', names)
         self.assertEqual(report['passed'], [])
         self.assertNotIn('PASS — integrations', output)
+
+    def test_missing_fallback_is_not_reported_as_successful_discovery(self):
+        self.server.lab.models = ['qwen3-235b']
+        rc, output, report = self.run_ansible(root=True, extra={'e2e_cases': ['integrations']})
+        self.assertEqual(rc, 2)
+        self.assertIn('Module 02 | Require the lab default and fallback models', output)
+        self.assertEqual(report['passed'], [])
+        self.assertNotIn('LLM model discovery', [item['check'] for item in report['checks']])
+
+    def test_missing_aap_project_blocks_integrations(self):
+        self.server.lab.aap_projects = []
+        rc, output, report = self.run_ansible(root=True, extra={'e2e_cases': ['integrations']})
+        self.assertEqual(rc, 2)
+        self.assertIn("AAP project 'Lab Setup' is missing", output)
+        self.assertEqual(report['passed'], [])
 
     def test_schema_discovery_handles_html_fallback_text_json_and_malformed_json(self):
         for mode, suffix in (('html_fallback', '/api/v1/openapi.json'),
@@ -595,7 +620,7 @@ class NativeE2ETests(unittest.TestCase):
     def test_default_run_needs_no_e2e_options_and_has_no_manual_or_cve_cases(self):
         tasks = [{'assert': {'that': [
             'e2e_allow_changes | bool', 'e2e_allow_patching | bool', 'e2e_allow_disk_expand | bool',
-            "e2e_cases == ['integrations', 'disk_healthy', 'disk_warning', 'ticket_auto', 'ticket_inform']",
+            "e2e_cases == ['integrations', 'disk_healthy', 'disk_warning', 'ticket_inform']",
             'e2e_run_cases == e2e_cases', 'e2e_unattended | bool',
             'not e2e_approve_kubelet_serving_csrs | bool']}}]
         rc, output, _ = self.run_ansible(tasks, {'e2e_unattended': True})
@@ -604,7 +629,7 @@ class NativeE2ETests(unittest.TestCase):
 
     def test_unattended_filters_manual_broken_and_one_shot_cases(self):
         tasks = [{'assert': {'that': [
-            "e2e_run_cases == ['integrations', 'disk_healthy', 'disk_warning', 'ticket_auto', 'ticket_inform']"]}}]
+            "e2e_run_cases == ['integrations', 'disk_healthy', 'disk_warning', 'ticket_inform']"]}}]
         rc, output, _ = self.run_ansible(tasks, {
             'e2e_unattended': True,
             'e2e_cases': ['integrations', 'motd', 'disk_healthy', 'disk_warning', 'disk_critical',

@@ -145,12 +145,11 @@ flags (`e2e_allow_changes`, `e2e_allow_disk_expand`, `e2e_allow_patching`) defau
 to **true** so the pod's launcher needs no extra E2E options. Set a flag to false
 explicitly to prohibit that class of change.
 
-Current defaults run **five live-validated, unattended cases**:
+Current defaults run **four unattended cases**:
 
 - `integrations`: MCP tool and LLM model discovery.
 - `disk_healthy`: 50% alert, healthy branch, notification and ballast reset.
 - `disk_warning`: 85% alert, cleanup branch, notification and ballast reset.
-- `ticket_auto`: automatic remediation, ticket resolution and capacity cleanup.
 - `ticket_inform`: enrichment and handoff without remediation.
 
 AO/AAP authentication, project lookup and gateway/node1–3 SSH checks also run.
@@ -164,6 +163,7 @@ an explicit `e2e_cases` list includes them:
 - `motd`: known empty structured agent output.
 - `disk_critical`: persistent volume growth is not safely repeatable on every trigger.
 - `ticket_approval`: requires a human decision.
+- `ticket_auto`: the capacity fixture on node1 may be stale after a previous run.
 - `cve_dev`: needs additional service-account access and a fresh patchable CVE;
   patching consumes the fixture and is not repeatable.
 - `cve_prod`: needs both a human decision and a fresh patchable CVE.

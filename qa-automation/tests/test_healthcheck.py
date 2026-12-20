@@ -33,6 +33,9 @@ class Handler(BaseHTTPRequestHandler):
             status, payload = 401, {'error': 'bad credentials'}
         elif path == '/html':
             payload, content_type = '<html>login</html>', 'text/html'
+        elif path == '/v1/models':
+            models = ['qwen3-235b'] if self.server.missing_fallback else ['qwen3-235b', 'claude-haiku-4-5']
+            payload = {'data': [{'id': name} for name in models]}
         elif path == '/empty':
             payload = {'data': []}
         elif path == '/mcp':
@@ -89,6 +92,7 @@ class SSHParsingTests(unittest.TestCase):
 class HealthcheckTests(unittest.TestCase):
     def setUp(self):
         self.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        self.server.missing_fallback = False
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.base = f'http://127.0.0.1:{self.server.server_port}'
@@ -116,8 +120,9 @@ class HealthcheckTests(unittest.TestCase):
         }
         for mode in ('extra-vars', 'lowercase-env', 'internal-default', 'internal-env',
                      'missing-kubeconfig', 'bad-ssh-password', 'bad-splunk-password',
-                     'compact', 'compact-failure'):
+                     'compact', 'compact-failure', 'missing-fallback'):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
+                self.server.missing_fallback = mode == 'missing-fallback'
                 root = Path(directory)
                 oc = root / 'oc'
                 oc.write_text('#!/usr/bin/env python3\nimport os, sys\n'
@@ -169,8 +174,10 @@ class HealthcheckTests(unittest.TestCase):
                 result = subprocess.run(command + ['-e', '@' + str(path)], cwd=root,
                                         env=env, capture_output=True, text=True, timeout=90)
                 output = result.stdout + result.stderr
-                if mode in ('missing-kubeconfig', 'bad-ssh-password', 'bad-splunk-password', 'compact-failure'):
+                if mode in ('missing-kubeconfig', 'bad-ssh-password', 'bad-splunk-password', 'compact-failure', 'missing-fallback'):
                     self.assertNotEqual(result.returncode, 0, output)
+                    if mode == 'missing-fallback':
+                        self.assertIn('Checks failed or not validated: LiteMaaS virtual key and model availability', output)
                     self.assertIn('Failed / not validated:' if mode.startswith('compact')
                                   else 'Checks failed or not validated', output)
                 else:
